@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-
+ 
 // ─── 颜色系统 ─────────────────────────────────────────────────────────────────
 const C = {
   ink: "#1a1208",
@@ -17,7 +17,7 @@ const C = {
   shadow: "rgba(26,18,8,0.12)",
   red: "#c0392b",
 };
-
+ 
 // ─── 默认菜谱数据 ──────────────────────────────────────────────────────────────
 const DEFAULT_RECIPES = [
   {
@@ -64,7 +64,7 @@ const DEFAULT_RECIPES = [
     notes: "蛋液要慢慢淋入，才能形成漂亮的蛋花。",
   },
 ];
-
+ 
 // ─── 工具函数 ─────────────────────────────────────────────────────────────────
 function fmtTime(s) {
   if (!s) return "";
@@ -75,16 +75,16 @@ function fmtTime(s) {
   if (m > 0) return `${m}分${sec > 0 ? sec + "秒" : ""}`;
   return `${sec}秒`;
 }
-
+ 
 function scaleAmount(amount, base, current) {
   const scaled = (amount * current) / base;
   return Number.isInteger(scaled) ? scaled : parseFloat(scaled.toFixed(1));
 }
-
+ 
 function genId() {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 }
-
+ 
 // ─── localStorage 存取 ────────────────────────────────────────────────────────
 function loadRecipes() {
   try {
@@ -93,26 +93,54 @@ function loadRecipes() {
   } catch {}
   return DEFAULT_RECIPES;
 }
-
+ 
 function saveRecipes(recipes) {
   try {
     localStorage.setItem("recipe_app_data", JSON.stringify(recipes));
   } catch {}
 }
-
+ 
+// ─── 导出菜谱为 JSON 文件 ─────────────────────────────────────────────────────
+function exportRecipes(recipes) {
+  const data = JSON.stringify(recipes, null, 2);
+  const blob = new Blob([data], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  const date = new Date().toISOString().slice(0, 10);
+  a.href = url;
+  a.download = `菜谱备份_${date}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+ 
+// ─── 从 JSON 文件导入菜谱 ─────────────────────────────────────────────────────
+function importRecipes(file, onSuccess, onError) {
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    try {
+      const data = JSON.parse(e.target.result);
+      if (!Array.isArray(data)) throw new Error("格式错误");
+      onSuccess(data);
+    } catch {
+      onError("文件格式不正确，请使用本应用导出的备份文件。");
+    }
+  };
+  reader.readAsText(file);
+}
+ 
 // ─── 计时器组件 ───────────────────────────────────────────────────────────────
 function StepTimer({ seconds }) {
   const [remaining, setRemaining] = useState(seconds);
   const [running, setRunning] = useState(false);
   const [done, setDone] = useState(false);
   const ref = useRef(null);
-
+ 
   useEffect(() => {
     setRemaining(seconds);
     setRunning(false);
     setDone(false);
   }, [seconds]);
-
+ 
   useEffect(() => {
     if (running) {
       ref.current = setInterval(() => {
@@ -131,11 +159,11 @@ function StepTimer({ seconds }) {
     }
     return () => clearInterval(ref.current);
   }, [running]);
-
+ 
   const pct = ((seconds - remaining) / seconds) * 100;
   const bg = done ? C.herb : running ? C.spice : C.cream;
   const textColor = done || running ? C.white : C.ink;
-
+ 
   return (
     <div style={{
       display: "inline-flex", alignItems: "center", gap: 8,
@@ -173,11 +201,11 @@ function StepTimer({ seconds }) {
     </div>
   );
 }
-
+ 
 // ─── 菜谱表单（新增 / 编辑）──────────────────────────────────────────────────
 const TAGS = ["家常", "汤品", "硬菜", "甜点", "主食", "其他"];
-const EMOJIS = ["🍲", "🥬", "🍅", "🥩", "🍜", "🍞", "🥗", "🍱", "🥚", "🐟", "🍗", "🥕", "🎂", "🥦", "🧄"];
-
+const EMOJIS = ["🍲", "🍅", "🥩", "🍜", "🍱", "🥤", "🥖", "🍗", "🥗", "🍰"];
+ 
 function emptyRecipe() {
   return {
     id: genId(),
@@ -190,7 +218,7 @@ function emptyRecipe() {
     notes: "",
   };
 }
-
+ 
 function RecipeForm({ initial, onSave, onCancel }) {
   const [form, setForm] = useState(initial
     ? {
@@ -200,11 +228,11 @@ function RecipeForm({ initial, onSave, onCancel }) {
       }
     : emptyRecipe());
   const [errors, setErrors] = useState({});
-
+ 
   function setField(key, val) {
     setForm((f) => ({ ...f, [key]: val }));
   }
-
+ 
   function setIngField(id, key, val) {
     setForm((f) => ({
       ...f,
@@ -220,7 +248,7 @@ function RecipeForm({ initial, onSave, onCancel }) {
   function removeIng(id) {
     setForm((f) => ({ ...f, ingredients: f.ingredients.filter((i) => i.id !== id) }));
   }
-
+ 
   function setStepField(id, key, val) {
     setForm((f) => ({
       ...f,
@@ -236,7 +264,7 @@ function RecipeForm({ initial, onSave, onCancel }) {
   function removeStep(id) {
     setForm((f) => ({ ...f, steps: f.steps.filter((s) => s.id !== id) }));
   }
-
+ 
   function validate() {
     const e = {};
     if (!form.name.trim()) e.name = "请填写菜名";
@@ -245,7 +273,7 @@ function RecipeForm({ initial, onSave, onCancel }) {
     setErrors(e);
     return Object.keys(e).length === 0;
   }
-
+ 
   function handleSave() {
     if (!validate()) return;
     const clean = {
@@ -262,7 +290,7 @@ function RecipeForm({ initial, onSave, onCancel }) {
     };
     onSave(clean);
   }
-
+ 
   const inp = {
     width: "100%", padding: "9px 12px",
     border: `1.5px solid ${C.border}`, borderRadius: 10,
@@ -271,7 +299,7 @@ function RecipeForm({ initial, onSave, onCancel }) {
     fontFamily: "inherit",
   };
   const lbl = { fontSize: 12, fontWeight: 700, color: C.muted, marginBottom: 6, display: "block", letterSpacing: 0.5 };
-
+ 
   return (
     <div style={{
       position: "fixed", inset: 0, background: "rgba(26,18,8,0.6)",
@@ -292,7 +320,7 @@ function RecipeForm({ initial, onSave, onCancel }) {
           </h2>
           <button onClick={onCancel} style={{ background: "none", border: "none", fontSize: 22, cursor: "pointer", color: C.muted }}>×</button>
         </div>
-
+ 
         {/* 菜名 */}
         <div style={{ marginBottom: 18 }}>
           <label style={lbl}>菜名 *</label>
@@ -300,7 +328,7 @@ function RecipeForm({ initial, onSave, onCancel }) {
             placeholder="例：红烧排骨" style={inp} />
           {errors.name && <p style={{ color: C.red, fontSize: 12, marginTop: 4 }}>{errors.name}</p>}
         </div>
-
+ 
         {/* 图标 + 分类 + 份数 */}
         <div style={{ display: "flex", gap: 12, marginBottom: 18, flexWrap: "wrap" }}>
           <div>
@@ -323,7 +351,7 @@ function RecipeForm({ initial, onSave, onCancel }) {
               style={{ ...inp, textAlign: "center" }} />
           </div>
         </div>
-
+ 
         {/* 食材 */}
         <div style={{ marginBottom: 18 }}>
           <label style={lbl}>食材清单 *</label>
@@ -355,7 +383,7 @@ function RecipeForm({ initial, onSave, onCancel }) {
             color: C.herb, fontWeight: 700,
           }}>＋ 添加食材</button>
         </div>
-
+ 
         {/* 步骤 */}
         <div style={{ marginBottom: 18 }}>
           <label style={lbl}>烹饪步骤 *</label>
@@ -402,7 +430,7 @@ function RecipeForm({ initial, onSave, onCancel }) {
             color: C.herb, fontWeight: 700,
           }}>＋ 添加步骤</button>
         </div>
-
+ 
         {/* 贴士 */}
         <div style={{ marginBottom: 22 }}>
           <label style={lbl}>小贴士（选填）</label>
@@ -410,7 +438,7 @@ function RecipeForm({ initial, onSave, onCancel }) {
             placeholder="例：大火快炒才能保留营养…" rows={2}
             style={{ ...inp, resize: "vertical", lineHeight: 1.6 }} />
         </div>
-
+ 
         <div style={{ display: "flex", gap: 12 }}>
           <button onClick={onCancel} style={{
             flex: 1, padding: "13px 0",
@@ -428,13 +456,13 @@ function RecipeForm({ initial, onSave, onCancel }) {
     </div>
   );
 }
-
+ 
 // ─── 菜谱详情页 ───────────────────────────────────────────────────────────────
 function RecipeDetail({ recipe, onBack, onEdit, onDelete }) {
   const [servings, setServings] = useState(recipe.baseServings);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const totalTimer = recipe.steps.reduce((a, s) => a + (s.timer || 0), 0);
-
+ 
   return (
     <div style={{ maxWidth: 680, margin: "0 auto", padding: "0 0 80px" }}>
       {/* 顶部横幅 */}
@@ -477,7 +505,7 @@ function RecipeDetail({ recipe, onBack, onEdit, onDelete }) {
           </div>
         </div>
       </div>
-
+ 
       {/* 删除确认条 */}
       {confirmDelete && (
         <div style={{
@@ -498,7 +526,7 @@ function RecipeDetail({ recipe, onBack, onEdit, onDelete }) {
           }}>确认删除</button>
         </div>
       )}
-
+ 
       {/* 份数调整 */}
       <div style={{
         background: C.white, border: `1.5px solid ${C.border}`,
@@ -525,7 +553,7 @@ function RecipeDetail({ recipe, onBack, onEdit, onDelete }) {
         }}>＋</button>
         <span style={{ fontSize: 13, color: C.muted }}>人份</span>
       </div>
-
+ 
       {/* 食材 */}
       <section style={{ marginBottom: 22 }}>
         <h2 style={{
@@ -557,7 +585,7 @@ function RecipeDetail({ recipe, onBack, onEdit, onDelete }) {
           ))}
         </div>
       </section>
-
+ 
       {/* 步骤 */}
       <section style={{ marginBottom: 20 }}>
         <h2 style={{ fontSize: 15, color: C.ink, margin: "0 0 12px", fontFamily: "'Noto Serif SC', serif", display: "flex", gap: 8 }}>
@@ -589,7 +617,7 @@ function RecipeDetail({ recipe, onBack, onEdit, onDelete }) {
           ))}
         </div>
       </section>
-
+ 
       {/* 贴士 */}
       {recipe.notes && (
         <div style={{
@@ -605,7 +633,7 @@ function RecipeDetail({ recipe, onBack, onEdit, onDelete }) {
     </div>
   );
 }
-
+ 
 // ─── 主应用 ───────────────────────────────────────────────────────────────────
 export default function App() {
   const [recipes, setRecipes] = useState(() => loadRecipes());
@@ -614,14 +642,38 @@ export default function App() {
   const [editingRecipe, setEditingRecipe] = useState(null);
   const [search, setSearch] = useState("");
   const [activeTag, setActiveTag] = useState("全部");
-
+ 
+  const [importMsg, setImportMsg] = useState("");
+ 
   // 每次 recipes 变化自动保存
   useEffect(() => {
     saveRecipes(recipes);
   }, [recipes]);
-
+ 
+  function handleExport() {
+    exportRecipes(recipes);
+  }
+ 
+  function handleImport(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    importRecipes(
+      file,
+      (data) => {
+        setRecipes(data);
+        setImportMsg(`✅ 成功导入 ${data.length} 道菜谱！`);
+        setTimeout(() => setImportMsg(""), 3000);
+      },
+      (err) => {
+        setImportMsg(`❌ ${err}`);
+        setTimeout(() => setImportMsg(""), 3000);
+      }
+    );
+    e.target.value = "";
+  }
+ 
   const tags = ["全部", ...Array.from(new Set(recipes.map((r) => r.tag)))];
-
+ 
   const filtered = recipes.filter((r) => {
     const matchTag = activeTag === "全部" || r.tag === activeTag;
     const matchSearch =
@@ -629,7 +681,7 @@ export default function App() {
       r.ingredients.some((i) => i.name.includes(search));
     return matchTag && matchSearch;
   });
-
+ 
   function handleSave(recipe) {
     if (recipes.find((r) => r.id === recipe.id)) {
       setRecipes((prev) => prev.map((r) => (r.id === recipe.id ? recipe : r)));
@@ -639,15 +691,15 @@ export default function App() {
     setView("list");
     setEditingRecipe(null);
   }
-
+ 
   function handleDelete() {
     setRecipes((prev) => prev.filter((r) => r.id !== selectedId));
     setSelectedId(null);
     setView("list");
   }
-
+ 
   const selectedRecipe = recipes.find((r) => r.id === selectedId);
-
+ 
   // ── 详情页 ──
   if (view === "detail" && selectedRecipe) {
     return (
@@ -662,12 +714,12 @@ export default function App() {
       </div>
     );
   }
-
+ 
   // ── 列表页 ──
   return (
     <div style={{ minHeight: "100vh", background: C.parchment, fontFamily: "'Noto Sans SC', sans-serif" }}>
       <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;600;700&family=Noto+Serif+SC:wght@700;900&display=swap" rel="stylesheet" />
-
+ 
       {/* 新建/编辑表单浮层 */}
       {view === "form" && (
         <RecipeForm
@@ -676,7 +728,7 @@ export default function App() {
           onCancel={() => { setView("list"); setEditingRecipe(null); }}
         />
       )}
-
+ 
       {/* 顶部 */}
       <div style={{
         background: `linear-gradient(160deg, #1a1208 0%, #3d2408 100%)`,
@@ -690,9 +742,38 @@ export default function App() {
           margin: "0 0 4px", color: C.goldLight,
           fontFamily: "'Noto Serif SC', serif", fontSize: 26, fontWeight: 900, letterSpacing: 2,
         }}>📖 我的菜谱本</h1>
-        <p style={{ margin: "0 0 18px", color: C.muted, fontSize: 13 }}>
+        <p style={{ margin: "0 0 12px", color: C.muted, fontSize: 13 }}>
           {recipes.length} 道收藏 · 数据本地保存
         </p>
+        {/* 导出/导入 */}
+        <div style={{ display: "flex", gap: 8, marginBottom: 14, flexWrap: "wrap" }}>
+          <button onClick={handleExport} style={{
+            padding: "7px 16px",
+            background: "rgba(255,255,255,0.12)",
+            border: "1.5px solid rgba(255,255,255,0.2)",
+            borderRadius: 10, color: C.white,
+            fontSize: 13, fontWeight: 600, cursor: "pointer",
+          }}>📤 导出备份</button>
+          <label style={{
+            padding: "7px 16px",
+            background: "rgba(255,255,255,0.12)",
+            border: "1.5px solid rgba(255,255,255,0.2)",
+            borderRadius: 10, color: C.white,
+            fontSize: 13, fontWeight: 600, cursor: "pointer",
+          }}>
+            📥 导入备份
+            <input type="file" accept=".json" onChange={handleImport}
+              style={{ display: "none" }} />
+          </label>
+        </div>
+        {importMsg && (
+          <div style={{
+            background: importMsg.startsWith("✅") ? "rgba(74,124,89,0.3)" : "rgba(192,57,43,0.3)",
+            border: `1px solid ${importMsg.startsWith("✅") ? C.herbLight : C.red}`,
+            borderRadius: 10, padding: "8px 14px",
+            color: C.white, fontSize: 13, marginBottom: 10,
+          }}>{importMsg}</div>
+        )}
         <div style={{ position: "relative" }}>
           <span style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", fontSize: 15, color: C.muted }}>🔎</span>
           <input value={search} onChange={(e) => setSearch(e.target.value)}
@@ -706,7 +787,7 @@ export default function App() {
             }} />
         </div>
       </div>
-
+ 
       {/* 新建按钮 + 标签筛选 */}
       <div style={{ padding: "14px 16px 0", display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
         <button onClick={() => { setEditingRecipe(null); setView("form"); }} style={{
@@ -728,7 +809,7 @@ export default function App() {
           ))}
         </div>
       </div>
-
+ 
       {/* 菜谱列表 */}
       <div style={{ padding: "16px 16px 80px", display: "flex", flexDirection: "column", gap: 12 }}>
         {filtered.length === 0 ? (
